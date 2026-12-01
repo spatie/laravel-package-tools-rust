@@ -27,7 +27,7 @@ pub struct Package {
 }
 
 impl Package {
-    /// Start a package definition. The name identifies the package in debug output.
+    /// Start a package definition. The name identifies the package in debug output and boot errors.
     pub fn new(name: &'static str) -> Self {
         Self {
             name,
@@ -102,9 +102,11 @@ impl Package {
         self
     }
 
-    /// Run asynchronous initialization after all services have registered.
+    /// Check services and configuration after all services have registered.
     ///
-    /// The container is a shared handle. An error stops subsequent hooks and startup.
+    /// Initialize services in their lazy factories instead. The container is a shared
+    /// handle. An error stops subsequent hooks and startup, with package-name context
+    /// that preserves the original error type for downcasting.
     pub fn boot<F, Fut>(mut self, boot: F) -> Self
     where
         F: Fn(Container) -> Fut + Send + Sync + 'static,
@@ -130,7 +132,9 @@ impl ServiceProvider for Package {
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         for boot in &self.boot {
-            boot(app.clone()).await?;
+            boot(app.clone()).await.map_err(|error| {
+                error.context(format!("booting package `{}` failed", self.name))
+            })?;
         }
         Ok(())
     }

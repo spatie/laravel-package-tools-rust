@@ -2,6 +2,12 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.2 - 2026-12-01
+
+- Identify the declared package in boot failures using native error context, preserving the original error type and stopping later hooks.
+- Document derived config discovery, embedded and overridable assets, feature selection and the native registrar builders from Laravel's package guide.
+- Keep the existing public provider API and v1 documentation structure.
+
 ## 0.1.1 - 2026-12-01
 
 - Document migration directory watches and watch this package's test migrations for rebuilds.

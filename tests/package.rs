@@ -132,7 +132,13 @@ async fn it_stops_booting_and_reports_the_first_error() {
     app.command("list")
         .await
         .assert_failed()
+        .assert_error_output_contains("failing")
         .assert_error_output_contains("broken boot");
+    let error = app.boot().await.expect_err("startup must fail");
+    assert_eq!(
+        error.downcast_ref::<std::io::Error>().unwrap().to_string(),
+        "broken boot"
+    );
 }
 
 /// A package handler stays public so applications can link to it with `route!`.

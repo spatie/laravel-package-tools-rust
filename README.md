@@ -2,6 +2,8 @@
 
 Define a package in one service provider. Register typed configuration, migrations, commands, views and routes, with application overrides and explicit installation steps.
 
+The native registrar remains available for middleware, embedded assets, discovery, schedules, error handling and logging. Boot failures name the package while preserving the original error type. See the [usage guide](https://spatie.be/docs/laravel-package-tools-rust/v1/usage) for Laravel's package conventions, environment-backed sections and resource overrides.
+
 ```rust
 use laravel::foundation::ServiceProvider;
 use spatie_package_tools::Package;

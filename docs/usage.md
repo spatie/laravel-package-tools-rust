@@ -37,25 +37,33 @@ assert!(!app.config().section::<Options>().enabled);
 - The application can override package sections in `with_config` and bindings in `with_services`.
 - There is no configuration file to publish.
 
-Read environment-dependent defaults in `.config(...)`:
+For environment-backed settings, derive Laravel's `Section` and discover the package's sections during `.config(...)`:
 
 ```rust
+use laravel::config::Section;
 use spatie_package_tools::Package;
 
-#[derive(Clone)]
-struct Options { enabled: bool }
+#[derive(Clone, Debug, Section)]
+pub struct Options {
+    #[env("PACKAGE_ENABLED", default = true)]
+    pub enabled: bool,
+}
 
 let provider = Package::new("my-package")
     .config(|config, env| {
-        config.set(Options { enabled: env.get("PACKAGE_ENABLED").unwrap_or(true) });
+        config.discover(env!("CARGO_CRATE_NAME"), env);
     });
 # let app = laravel::Application::configure()
-#     .replace_env(laravel::config::Env::default())
+#     .for_testing(env!("CARGO_MANIFEST_DIR"))
 #     .with_env("PACKAGE_ENABLED", "false")
 #     .with_providers(|providers| { providers.add(provider); })
 #     .create();
 # assert!(!app.config().section::<Options>().enabled);
 ```
+
+Call `env!("CARGO_CRATE_NAME")` in the package that defines the sections, not in package tools or the consuming application. Packages must opt into discovery; Laravel only discovers the application's sections automatically. The application can change one setting with `config.section_mut::<Options>().enabled = false` in `with_config`. Derived sections also record malformed environment values as startup errors instead of silently ignoring them.
+
+Use `.config_defaults(...)` for values constructed in Rust. When deriving `Section` does not fit a custom configuration type, `.config(...)` can construct it and call `config.set(...)` directly.
 
 ## Commands
 
@@ -148,14 +156,29 @@ let provider = Package::new("status")
 - Routes see final configuration. Each routes call adds registrations.
 - Authentication and middleware remain explicit native routing decisions.
 
+## Assets and other registrations
+
+Use `.register(|app| { ... })` for Laravel's native builders. No additional package-tools wrapper is needed:
+
+- Register assets with `app.routing().assets("my-package", laravel::embed!("public"))`. Reference them with `vendor_asset` so URLs include the content hash. Applications override individual files under `public/vendor/my-package/`.
+- Build Vite assets before `cargo publish`, embed the built directory and include it explicitly in Cargo's package file list, even when Git ignores it. Applications should not need Node or access to your package's source tree.
+- Add middleware through `app.middleware()` using final settings from `app.config()`. Applications can remove package middleware in their `with_middleware` callback.
+- Discover attributed services, listeners, command functions and scheduled tasks with `app.discover(env!("CARGO_CRATE_NAME"))`. Config section discovery is separate and belongs in `.config(...)`.
+- Register schedules and ticks with `app.schedule()` and `app.ticks()`. Map domain errors and attach custom tracing layers with `app.errors()` and `app.logging()`.
+- Register custom drivers through the native subsystem builders. Authentication guards belong to the application, not package providers.
+
+Keep `laravel-rust` default features disabled. Enable only package-required features such as `database`, and put test-only database drivers or MiniJinja support in dev-dependencies. An application's view engine can render embedded package views without forcing a production MiniJinja dependency.
+
+Run `cargo package --list` before publishing. Confirm that every embedded view, asset and migration is present and that build dependencies such as `node_modules/` are absent. Laravel serves embedded resources directly; there is no PHP-style config, view or asset publishing step.
+
 ## Lifecycle hooks
 
 - All provider config hooks run before application configuration.
 - All registration hooks run after configuration and before application registration callbacks.
 - `.register(...)` accepts the native registrar. Use it for lazy bindings, events, schedules, assets or `app.discover(env!("CARGO_CRATE_NAME"))`.
-- `.boot(|app| async move { ... })` receives a shared container handle after registration. An error stops startup and later boot hooks.
+- `.boot(|app| async move { ... })` receives a shared container handle after registration. Reserve it for startup checks. An error stops startup and later boot hooks, and identifies the package by the name passed to `Package::new`.
 - Repeated hooks accumulate in declaration order within each phase, even when builder calls from different phases are interleaved.
 - Resolve dependencies in service factories rather than during registration.
-- Boot hooks and install steps return `laravel::Result<()>`. Package tools propagates the original error without wrapping it, so callers retain the framework's error reporting and downcasting.
+- Boot hooks and install steps return `laravel::Result<()>`. Boot failures gain native error context without erasing the original error type or cause. Install steps propagate errors unchanged. Callers retain the framework's error reporting and downcasting.
 
 See [install commands](install-commands.md) for explicit setup workflows.
