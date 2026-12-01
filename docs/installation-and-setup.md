@@ -4,13 +4,13 @@ weight: 3
 ---
 
 - Requires Rust 1.99 or newer and `laravel-rust` 0.1.0. Install Rust using [rustup](https://rustup.rs/).
-- Install version 0.1.0 from crates.io.
+- Install version 0.1.1 from crates.io.
 - Commit `Cargo.lock` so applications and CI use the same resolved dependencies.
 
 ```toml
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false }
-spatie-laravel-package-tools = "0.1.0"
+spatie-laravel-package-tools = "0.1.1"
 ```
 
 - The default features do not select a database driver.

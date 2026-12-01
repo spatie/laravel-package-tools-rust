@@ -5,6 +5,8 @@ use laravel::{
     config::Env,
     console::{Console, clap},
     container::Inject,
+    foundation::ApplicationBuilder,
+    prelude::route,
     testing::{MakesConsoleRequests, MakesHttpRequests},
 };
 use spatie_package_tools::{InstallCommand, Package};
@@ -25,10 +27,9 @@ impl Inspect {
     }
 }
 
-#[tokio::test]
-async fn it_uses_application_config_when_resolving_a_package_service() {
-    let app = Application::configure()
-        .replace_env(Env::default())
+fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
             providers.add(
                 Package::new("first")
@@ -47,7 +48,14 @@ async fn it_uses_application_config_when_resolving_a_package_service() {
             assert_eq!(config.section::<Options>().0, "package");
             config.set(Options("application"));
         })
-        .create();
+}
+
+fn create() -> Application {
+    configure().create()
+}
+
+#[laravel::test(app = create)]
+async fn it_uses_application_config_when_resolving_a_package_service(app: Application) {
     assert_eq!(*app.config().section::<u32>(), 17);
     app.command("package:inspect")
         .await
@@ -55,19 +63,9 @@ async fn it_uses_application_config_when_resolving_a_package_service() {
         .assert_output_contains("application");
 }
 
-#[tokio::test]
+#[laravel::test]
 async fn it_allows_the_application_to_replace_package_services() {
-    let app = Application::configure()
-        .replace_env(Env::default())
-        .with_providers(|providers| {
-            providers.add(
-                Package::new("override")
-                    .command::<Inspect>()
-                    .register(|app| {
-                        app.instance(Service("package"));
-                    }),
-            );
-        })
+    let app = configure()
         .with_services(|app| {
             app.instance(Service("application binding"));
         })
@@ -137,10 +135,16 @@ async fn it_stops_booting_and_reports_the_first_error() {
         .assert_error_output_contains("broken boot");
 }
 
-#[tokio::test]
+/// A package handler stays public so applications can link to it with `route!`.
+pub async fn package_status() -> &'static str {
+    "package"
+}
+
+#[laravel::test]
 async fn it_registers_routes_from_final_config_and_renders_embedded_views() -> laravel::Result<()> {
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_env("APP_URL", "https://packages.example")
         .with_providers(|providers| {
             providers.add(
                 Package::new("resources")
@@ -149,7 +153,7 @@ async fn it_registers_routes_from_final_config_and_renders_embedded_views() -> l
                     .routes(|routing, config| {
                         let path = config.section::<Options>().0;
                         routing.routes(move |route| {
-                            route.get(path, || async { "package" });
+                            route.get(path, package_status);
                         });
                     })
                     .routes(|routing, _| {
@@ -170,6 +174,10 @@ async fn it_registers_routes_from_final_config_and_renders_embedded_views() -> l
     app.get("/second").await.assert_ok().assert_see("second");
     app.get("/from-config").await.assert_not_found();
     app.scope(async || {
+        assert_eq!(
+            route!(package_status)?,
+            "https://packages.example/application"
+        );
         let html = laravel::view::view(
             "package::greeting",
             laravel::view::data! { name => "Spatie" },
@@ -201,6 +209,34 @@ async fn it_allows_the_application_to_replace_package_views() -> laravel::Result
         )
         .render()?;
         assert_eq!(html.to_string().trim(), "Override Spatie");
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn it_prefers_vendor_view_overrides_and_keeps_other_package_views() -> laravel::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let overrides = directory.path().join("resources/views/vendor/package");
+    std::fs::create_dir_all(&overrides)?;
+    std::fs::write(overrides.join("greeting.html"), "Vendor {{ name }}")?;
+    let app = Application::configure()
+        .for_testing(directory.path())
+        .with_providers(|providers| {
+            providers
+                .add(Package::new("resources").views("package", laravel::embed!("tests/views")));
+        })
+        .create();
+
+    app.scope(async || {
+        let html = laravel::view::view(
+            "package::greeting",
+            laravel::view::data! { name => "Spatie" },
+        )
+        .render()?;
+        assert_eq!(html.to_string(), "Vendor Spatie");
+        let fallback = laravel::view::view("package::status", ()).render()?;
+        assert_eq!(fallback.to_string().trim(), "Package status");
         Ok(())
     })
     .await

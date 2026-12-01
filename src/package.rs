@@ -66,6 +66,10 @@ impl Package {
     }
 
     /// Register embedded migrations without executing them. Requires `database`.
+    ///
+    /// In the crate calling `laravel::db::migrations!`, add
+    /// `println!("cargo:rerun-if-changed=migrations");` to `build.rs`, using the
+    /// same directory as the macro, so Cargo notices added or renamed migrations.
     #[cfg(feature = "database")]
     pub fn migrations(self, migrations: laravel::db::Migrations) -> Self {
         self.register(move |app| {

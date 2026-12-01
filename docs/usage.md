@@ -99,29 +99,49 @@ let provider = Package::new("my-package").command::<Greet>();
 - The operator runs the application's `migrate` command explicitly.
 - Migration names must be unique across all packages and the application.
 
+Add a directory watch to the **package's** `build.rs`, using the same path you pass to `migrations!`:
+
+```rust
+fn main() {
+    println!("cargo:rerun-if-changed=migrations");
+}
+```
+
+If a build script already exists, add the `println!` to its `main` function. This tells Cargo to rebuild when migrations are added, removed or renamed. Package tools cannot watch another crate's source directory at runtime. Package migrations are embedded at compile time; registration never runs them during boot.
+
 ## Views and routes
 
 - Pass `laravel::embed!("resources/views")` to `.views("my-package", ...)`.
 - Render with the native name `my-package::view-name`.
-- The application can replace that namespace in `with_views`.
+- To override one template, the application adds `resources/views/vendor/my-package/view-name.html`. Laravel checks that file before the embedded template; other package views keep their defaults.
+- The application can replace the entire namespace in `with_views` instead.
 - Directory sources are also accepted, but relative paths resolve against the application, not the package's source tree.
 
-Use the native routing builder inside `.routes(...)`:
+Use the native routing builder inside `.routes(...)`. Make named handlers public and re-export them if their module is private, so consuming applications can link to them with `route!(your_package::status)?`. Import `route` from `laravel::prelude`:
 
 ```rust
+use laravel::prelude::route;
 use spatie_package_tools::Package;
+
+pub async fn status() -> &'static str {
+    "ok"
+}
 
 let provider = Package::new("status")
     .routes(|routing, _config| {
-        routing.api(|route| { route.get("/package-status", || async { "ok" }); });
+        routing.api(|route| { route.get("/package-status", status); });
     });
 # use laravel::testing::MakesHttpRequests;
 # let app = laravel::Application::configure()
-#     .replace_env(laravel::config::Env::default())
+#     .for_testing(env!("CARGO_MANIFEST_DIR"))
+#     .with_env("APP_URL", "https://packages.example")
 #     .with_providers(|providers| { providers.add(provider); })
 #     .create();
 # tokio::runtime::Runtime::new().unwrap().block_on(async {
 #     app.get("/api/package-status").await.assert_ok().assert_see("ok");
+#     app.scope(async || {
+#         assert_eq!(route!(status).unwrap(), "https://packages.example/api/package-status");
+#     }).await;
 # });
 ```
 
