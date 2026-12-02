@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.3 - Unreleased
+
+- Allow Laravel Rust 0.1.4 and subsequent compatible patches, including its native CSP nonce APIs.
+- Verify the existing provider, configuration, routes, views and migration tests against Laravel 0.1.4.
+
 ## 0.1.2 - 2026-12-01
 
 - Identify the declared package in boot failures using native error context, preserving the original error type and stopping later hooks.
