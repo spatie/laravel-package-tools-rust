@@ -2,6 +2,12 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.4 - 2026-12-03
+
+- Accept Laravel Rust releases from 0.1.0 up to, but not including, 1.0 instead of restricting applications to one 0.x minor series.
+- Verify the provider lifecycle on Laravel Rust 0.1.0 and 0.1.5.
+- Update the yanked pin-project-lite lockfile dependency.
+
 ## 0.1.3 - Unreleased
 
 - Allow Laravel Rust 0.1.4 and subsequent compatible patches, including its native CSP nonce APIs.
