@@ -2,6 +2,12 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.6 - 2026-12-04
+
+- Add `spatie_package_tools::migrations!` for packages supporting both Laravel Rust 0.1 and 0.2, retaining the expression syntax without raising the Laravel minimum.
+- Test migrations and provider behavior against Laravel Rust 0.1.0, 0.1.6 and the newest published framework version.
+- Verify release archives with SQLite enabled.
+
 ## 0.1.5 - 2026-12-03
 
 - Add `Package::without_migrations()` to skip this package's bundled migrations without disabling its other registrations or changing public configuration structs.

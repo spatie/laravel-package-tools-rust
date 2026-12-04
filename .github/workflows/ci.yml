@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        laravel: ['0.1.0', 'latest']
+        laravel: ['0.1.0', '0.1.6', 'latest']
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -77,8 +77,10 @@ jobs:
           LARAVEL_VERSION: ${{ matrix.laravel }}
         run: |
           if [ "$LARAVEL_VERSION" = latest ]; then
-            cargo update -p laravel-rust
+            latest=$(curl -fsS https://index.crates.io/la/ra/laravel-rust | jq -rs '[.[] | select(.yanked == false) | .vers | select(test("^0[.][0-9]+[.][0-9]+$"))] | max_by(split(".") | map(tonumber))')
+            cargo update -p laravel-rust --precise "$latest"
           else
+            cargo update -p laravel-rust-database-macros@0.1 --precise "$LARAVEL_VERSION"
             cargo update -p laravel-rust --precise "$LARAVEL_VERSION"
           fi
       - run: cargo test --locked --all-targets --all-features

@@ -314,7 +314,7 @@ async fn it_runs_install_steps_only_on_command_and_stops_on_error() {
 
 #[cfg(feature = "database")]
 fn package_migrations() -> laravel::db::Migrations {
-    laravel::db::migrations!("tests/migrations")
+    spatie_package_tools::migrations!("tests/migrations")
 }
 
 #[cfg(feature = "database")]
@@ -391,7 +391,9 @@ async fn it_skips_only_the_selected_packages_migrations_in_either_builder_order(
                 providers.add(package);
                 providers.add(Package::new("other").migrations(package_migrations()));
             })
-            .with_migrations(laravel::db::migrations!("tests/application_migrations"))
+            .with_migrations(spatie_package_tools::migrations!(
+                "tests/application_migrations"
+            ))
             .create();
         app.command("package:inspect")
             .await
