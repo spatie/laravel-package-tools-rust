@@ -1,0 +1,10 @@
+[package]
+name = "package-tools-module-migrations-test"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+laravel = { package = "laravel-rust", version = "0.2", default-features = false, features = ["database-sqlite"] }
+spatie-laravel-package-tools = { path = "../..", features = ["sqlite"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

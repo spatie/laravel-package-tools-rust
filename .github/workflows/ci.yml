@@ -85,3 +85,6 @@ jobs:
           fi
       - run: cargo test --locked --all-targets --all-features
       - run: cargo test --locked --doc --all-features
+      - name: Test module-level migrations on Laravel Rust 0.2
+        if: matrix.laravel == 'latest'
+        run: cargo test --manifest-path tests/module-migrations/Cargo.toml

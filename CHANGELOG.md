@@ -2,6 +2,10 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.7 - 2026-12-07
+
+- Support database-macros 0.2 module-level migrations while preserving expression migrations and Laravel Rust 0.1 compatibility.
+
 ## 0.1.6 - 2026-12-04
 
 - Add `spatie_package_tools::migrations!` for packages supporting both Laravel Rust 0.1 and 0.2, retaining the expression syntax without raising the Laravel minimum.

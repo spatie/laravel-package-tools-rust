@@ -1,6 +1,6 @@
 [package]
 name = "spatie-laravel-package-tools"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 rust-version = "1.99"
 authors = ["Freek Van der Herten <freek@spatie.be>"]
@@ -19,10 +19,11 @@ name = "spatie_package_tools"
 [dependencies]
 laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false }
 laravel-rust-database-macros = { version = "0.2", optional = true }
+laravel-rust-database-macros-compat = { package = "laravel-rust-database-macros", version = "0.1", optional = true }
 
 [features]
 default = []
-database = ["laravel/database", "dep:laravel-rust-database-macros"]
+database = ["laravel/database", "dep:laravel-rust-database-macros", "dep:laravel-rust-database-macros-compat"]
 sqlite = ["database", "laravel/database-sqlite"]
 
 [dev-dependencies]
