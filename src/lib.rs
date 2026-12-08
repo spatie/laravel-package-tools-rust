@@ -10,18 +10,15 @@ pub use package::Package;
 #[doc(hidden)]
 pub use laravel_rust_database_macros::migrations as __migrations;
 
-#[cfg(feature = "database")]
-#[doc(hidden)]
-pub use laravel_rust_database_macros_compat::migrations as __expression_migrations;
-
-/// Embed migrations using expression syntax on Laravel Rust 0.1 and 0.2,
-/// or module-level `fn name = "directory"` syntax on Laravel Rust 0.2.
+/// Embed migrations using expression syntax, or module-level
+/// `fn name = "directory"` syntax.
 #[cfg(feature = "database")]
 #[macro_export]
 macro_rules! migrations {
-    ($directory:literal) => {
-        $crate::__expression_migrations!($directory)
-    };
+    ($directory:literal) => {{
+        $crate::__migrations!(fn __package_migrations = $directory);
+        __package_migrations()
+    }};
     ($visibility:vis fn $name:ident = $directory:literal) => {
         $crate::__migrations!($visibility fn $name = $directory);
     };

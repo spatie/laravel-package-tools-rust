@@ -101,8 +101,9 @@ let provider = Package::new("my-package").command::<Greet>();
 ## Migrations
 
 - Enable the `database` feature and select a driver in your application's `laravel` dependency, or enable `sqlite` for SQLite.
-- Pass `spatie_package_tools::migrations!("migrations")` to `.migrations(...)` when your package supports both Laravel Rust 0.1 and 0.2. This compatibility macro resolves the directory in the calling package and embeds its migrations in the binary.
-- Applications targeting Laravel Rust 0.2 alone should use its native module-level declaration, `laravel::db::migrations!(fn migrations = "migrations");`, then pass `migrations()` to `.migrations(...)`. On 0.1, the native macro instead accepts an expression: `laravel::db::migrations!("migrations")`.
+- Pass `spatie_package_tools::migrations!("migrations")` to `.migrations(...)`. This macro resolves the directory in the calling package and embeds its migrations in the binary. It also accepts Laravel Rust's module-level form, `spatie_package_tools::migrations!(fn migrations = "migrations");`.
+- Applications can use Laravel Rust's native module-level declaration, `laravel::db::migrations!(fn migrations = "migrations");`, then pass `migrations()` to `.migrations(...)`.
+- Each migration's `migrate` takes `&mut laravel::db::Transaction<'_>` (or `&laravel::db::Connection` to run without a transaction).
 - Migrations register with the application in native name order.
 - Registration does not execute SQL.
 - The operator runs the application's `migrate` command explicitly.

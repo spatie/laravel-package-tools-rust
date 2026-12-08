@@ -17,17 +17,16 @@ include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md
 name = "spatie_package_tools"
 
 [dependencies]
-laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false }
-laravel-rust-database-macros = { version = "0.2", optional = true }
-laravel-rust-database-macros-compat = { package = "laravel-rust-database-macros", version = "0.1", optional = true }
+laravel = { package = "laravel-rust", version = ">=0.3.0, <1.0", default-features = false }
+laravel-rust-database-macros = { version = "0.3", optional = true }
 
 [features]
 default = []
-database = ["laravel/database", "dep:laravel-rust-database-macros", "dep:laravel-rust-database-macros-compat"]
+database = ["laravel/database", "dep:laravel-rust-database-macros"]
 sqlite = ["database", "laravel/database-sqlite"]
 
 [dev-dependencies]
-laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database-sqlite", "minijinja"] }
+laravel = { package = "laravel-rust", version = ">=0.3.0, <1.0", default-features = false, features = ["database-sqlite", "minijinja"] }
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tempfile = "3"
