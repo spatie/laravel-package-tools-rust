@@ -2,6 +2,12 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.8 - 2026-12-09
+
+- Support Laravel Rust 0.3 migrations and require Laravel Rust 0.3 or later.
+- Update yanked lockfile dependencies.
+- Thanks to Mohamed Elkmeshi (@MElkmeshi) for the Laravel Rust 0.3 migration support.
+
 ## 0.1.7 - 2026-12-07
 
 - Support database-macros 0.2 module-level migrations while preserving expression migrations and Laravel Rust 0.1 compatibility.
