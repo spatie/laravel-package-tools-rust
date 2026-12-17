@@ -213,3 +213,33 @@ Run `cargo package --list` before publishing. Confirm that every embedded view, 
 - Boot hooks and install steps return `laravel::Result<()>`. Boot failures gain native error context without erasing the original error type or cause. Install steps propagate errors unchanged. Callers retain the framework's error reporting and downcasting.
 
 See [install commands](install-commands.md) for explicit setup workflows.
+
+## Packages that another provider adds
+
+Laravel keeps a provider that another provider adds once per type, and every `Package` is one type. When a library adds its package from its own provider's `providers` hook, convert it with `.into_provider::<T>()`, where `T` is a type the library owns. Two libraries that each add a package this way then both register. A package that the application adds directly with `with_providers` needs nothing.
+
+```rust
+use laravel::foundation::{Providers, ServiceProvider};
+use spatie_package_tools::Package;
+
+#[derive(Clone)]
+struct Options { enabled: bool }
+
+struct MyLibrary;
+
+impl ServiceProvider for MyLibrary {
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(
+            Package::new("my-package")
+                .config_defaults(Options { enabled: true })
+                .into_provider::<Self>(),
+        );
+    }
+}
+
+let app = laravel::Application::configure()
+    .replace_env(laravel::config::Env::default())
+    .with_providers(|providers| { providers.add(MyLibrary); })
+    .create();
+assert!(app.config().section::<Options>().enabled);
+```

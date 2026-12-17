@@ -1,4 +1,4 @@
-use std::{fmt, future::Future, pin::Pin};
+use std::{fmt, future::Future, marker::PhantomData, pin::Pin};
 
 use laravel::{
     config::{Config, Env},
@@ -172,5 +172,50 @@ impl fmt::Debug for Package {
         f.debug_struct("Package")
             .field("name", &self.name)
             .finish_non_exhaustive()
+    }
+}
+
+impl Package {
+    /// Register the package as a provider of its own type, named after `T`.
+    ///
+    /// Laravel Rust keeps a provider that another provider adds once per type, and every
+    /// `Package` is the same type. A library that adds its package from its own provider's
+    /// `providers` hook passes a type that it owns, so the package isn't skipped beside
+    /// another library's package.
+    pub fn into_provider<T: 'static>(self) -> PackageProvider<T> {
+        PackageProvider {
+            package: self,
+            owner: PhantomData,
+        }
+    }
+}
+
+/// A package registered under the type `T`, from [`Package::into_provider`].
+#[must_use]
+pub struct PackageProvider<T> {
+    package: Package,
+    owner: PhantomData<fn() -> T>,
+}
+
+impl<T: 'static> ServiceProvider for PackageProvider<T> {
+    fn config(&self, config: &mut Config, env: &Env) {
+        ServiceProvider::config(&self.package, config, env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        ServiceProvider::register(&self.package, app);
+    }
+
+    async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        ServiceProvider::boot(&self.package, app).await
+    }
+}
+
+impl<T> fmt::Debug for PackageProvider<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PackageProvider")
+            .field("package", &self.package)
+            .field("owner", &std::any::type_name::<T>())
+            .finish()
     }
 }
