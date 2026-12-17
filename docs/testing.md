@@ -12,6 +12,8 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 #[derive(Clone)]
 struct Options { label: &'static str }
 
@@ -22,7 +24,7 @@ fn configure() -> ApplicationBuilder {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
             providers.add(
-                Package::new("greeting")
+                Package::<MyPackage>::new("greeting")
                     .config_defaults(Options { label: "package" })
                     .register(|app| {
                         app.singleton(|app| async move {

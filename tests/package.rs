@@ -16,6 +16,16 @@ use std::sync::{Arc, Mutex};
 struct Options(&'static str);
 struct Service(&'static str);
 
+struct First;
+struct Second;
+struct Hooks;
+struct Failing;
+struct Resources;
+struct Installing;
+struct Database;
+struct Skipped;
+struct Other;
+
 #[derive(clap::Parser)]
 #[command(name = "package:inspect")]
 struct Inspect;
@@ -32,7 +42,7 @@ fn configure() -> ApplicationBuilder {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
             providers.add(
-                Package::new("first")
+                Package::<First>::new("first")
                     .config_defaults(Options("first"))
                     .config_defaults(Options("package"))
                     .command::<Inspect>()
@@ -42,7 +52,7 @@ fn configure() -> ApplicationBuilder {
                         });
                     }),
             );
-            providers.add(Package::new("second").config_defaults(17_u32));
+            providers.add(Package::<Second>::new("second").config_defaults(17_u32));
         })
         .with_config(|config, _| {
             assert_eq!(config.section::<Options>().0, "package");
@@ -87,7 +97,7 @@ async fn it_reads_environment_config_and_boots_hooks_in_order() {
         .with_env("PACKAGE_LABEL", "environment")
         .with_providers(|providers| {
             providers.add(
-                Package::new("hooks")
+                Package::<Hooks>::new("hooks")
                     .config(|config, env| {
                         config.set(env.get::<String>("PACKAGE_LABEL").unwrap());
                     })
@@ -123,7 +133,7 @@ async fn it_stops_booting_and_reports_the_first_error() {
         .replace_env(Env::default())
         .with_providers(|providers| {
             providers.add(
-                Package::new("failing")
+                Package::<Failing>::new("failing")
                     .boot(|_| async { Err(std::io::Error::other("broken boot").into()) })
                     .boot(|_| async { panic!("later hook must not execute") }),
             );
@@ -153,7 +163,7 @@ async fn it_registers_routes_from_final_config_and_renders_embedded_views() -> l
         .with_env("APP_URL", "https://packages.example")
         .with_providers(|providers| {
             providers.add(
-                Package::new("resources")
+                Package::<Resources>::new("resources")
                     .config_defaults(Options("/from-config"))
                     .views("package", laravel::embed!("tests/views"))
                     .routes(|routing, config| {
@@ -201,8 +211,10 @@ async fn it_allows_the_application_to_replace_package_views() -> laravel::Result
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_providers(|providers| {
-            providers
-                .add(Package::new("resources").views("package", laravel::embed!("tests/views")));
+            providers.add(
+                Package::<Resources>::new("resources")
+                    .views("package", laravel::embed!("tests/views")),
+            );
         })
         .with_views(|views, _| {
             views.namespace("package", laravel::embed!("tests/overrides"));
@@ -229,8 +241,10 @@ async fn it_prefers_vendor_view_overrides_and_keeps_other_package_views() -> lar
     let app = Application::configure()
         .for_testing(directory.path())
         .with_providers(|providers| {
-            providers
-                .add(Package::new("resources").views("package", laravel::embed!("tests/views")));
+            providers.add(
+                Package::<Resources>::new("resources")
+                    .views("package", laravel::embed!("tests/views")),
+            );
         })
         .create();
 
@@ -290,7 +304,7 @@ async fn it_runs_install_steps_only_on_command_and_stops_on_error() {
     let app = Application::configure()
         .replace_env(Env::default())
         .with_providers(|providers| {
-            providers.add(Package::new("package").install_command::<Install>());
+            providers.add(Package::<Installing>::new("package").install_command::<Install>());
         })
         .create();
     app.command("list")
@@ -335,7 +349,7 @@ async fn it_runs_embedded_migrations_only_when_requested_and_only_once() -> lara
             );
         })
         .with_providers(|providers| {
-            providers.add(Package::new("database").migrations(package_migrations()));
+            providers.add(Package::<Database>::new("database").migrations(package_migrations()));
         })
         .create();
     app.scope(async || {
@@ -368,7 +382,7 @@ async fn it_runs_embedded_migrations_only_when_requested_and_only_once() -> lara
 async fn it_skips_only_the_selected_packages_migrations_in_either_builder_order()
 -> laravel::Result<()> {
     for skip_first in [false, true] {
-        let mut package = Package::new("skipped")
+        let mut package = Package::<Skipped>::new("skipped")
             .config_defaults(Options("still registered"))
             .command::<Inspect>()
             .register(|app| {
@@ -389,7 +403,7 @@ async fn it_skips_only_the_selected_packages_migrations_in_either_builder_order(
             .with_env("DATABASE_URL", "sqlite::memory:")
             .with_providers(|providers| {
                 providers.add(package);
-                providers.add(Package::new("other").migrations(package_migrations()));
+                providers.add(Package::<Other>::new("other").migrations(package_migrations()));
             })
             .with_migrations(spatie_package_tools::migrations!(
                 "tests/application_migrations"
@@ -433,11 +447,7 @@ struct BillingProvider;
 
 impl laravel::foundation::ServiceProvider for BillingProvider {
     fn providers(&self, providers: &mut laravel::foundation::Providers) {
-        providers.add(
-            Package::new("billing")
-                .config_defaults(Billing("billing"))
-                .into_provider::<Self>(),
-        );
+        providers.add(Package::<Billing>::new("billing").config_defaults(Billing("billing")));
     }
 }
 
@@ -445,11 +455,7 @@ struct ReportsProvider;
 
 impl laravel::foundation::ServiceProvider for ReportsProvider {
     fn providers(&self, providers: &mut laravel::foundation::Providers) {
-        providers.add(
-            Package::new("reports")
-                .config_defaults(Reports("reports"))
-                .into_provider::<Self>(),
-        );
+        providers.add(Package::<Reports>::new("reports").config_defaults(Reports("reports")));
     }
 }
 

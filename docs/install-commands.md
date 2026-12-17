@@ -11,6 +11,8 @@ Use `InstallCommand` to run named asynchronous steps in order:
 use laravel::console::{Console, clap};
 use spatie_package_tools::{InstallCommand, Package};
 
+struct MyPackage;
+
 #[derive(clap::Parser)]
 #[command(name = "my-package:install")]
 struct Install;
@@ -35,7 +37,7 @@ impl Install {
 let app = laravel::Application::configure()
     .replace_env(laravel::config::Env::default())
     .with_providers(|providers| {
-        providers.add(Package::new("my-package").install_command::<Install>());
+        providers.add(Package::<MyPackage>::new("my-package").install_command::<Install>());
     })
     .create();
 # use laravel::testing::MakesConsoleRequests;

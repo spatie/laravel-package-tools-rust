@@ -11,11 +11,13 @@ Return a provider from a function. Configuration is typed, and the application c
 use laravel::foundation::ServiceProvider;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 #[derive(Clone)]
 struct Options { enabled: bool }
 
 fn service_provider() -> impl ServiceProvider {
-    Package::new("my-package")
+    Package::<MyPackage>::new("my-package")
         .config_defaults(Options { enabled: true })
         .register(|app| {
             app.singleton(|app| async move {
@@ -43,13 +45,15 @@ For environment-backed settings, derive Laravel's `Section` and discover the pac
 use laravel::config::Section;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 #[derive(Clone, Debug, Section)]
 pub struct Options {
     #[env("PACKAGE_ENABLED", default = true)]
     pub enabled: bool,
 }
 
-let provider = Package::new("my-package")
+let provider = Package::<MyPackage>::new("my-package")
     .config(|config, env| {
         config.discover(env!("CARGO_CRATE_NAME"), env);
     });
@@ -65,6 +69,47 @@ Call `env!("CARGO_CRATE_NAME")` in the package that defines the sections, not in
 
 Use `.config_defaults(...)` for values constructed in Rust. When deriving `Section` does not fit a custom configuration type, `.config(...)` can construct it and call `config.set(...)` directly.
 
+## The package's own type
+
+A package carries a type that its crate owns, such as its configuration or provider type: `Package::<MyPackage>::new("my-package")`. Laravel registers a provider that another provider adds once per type, so the package's own type keeps it distinct from every other package. Two libraries that each add their package from their own provider's `providers` hook both register, and adding one library's package twice registers it once.
+
+```rust
+use laravel::foundation::{Providers, ServiceProvider};
+use spatie_package_tools::Package;
+
+#[derive(Clone)]
+struct Billing { enabled: bool }
+
+#[derive(Clone)]
+struct Reports { enabled: bool }
+
+struct BillingLibrary;
+
+impl ServiceProvider for BillingLibrary {
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(Package::<Billing>::new("billing").config_defaults(Billing { enabled: true }));
+    }
+}
+
+struct ReportsLibrary;
+
+impl ServiceProvider for ReportsLibrary {
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(Package::<Reports>::new("reports").config_defaults(Reports { enabled: true }));
+    }
+}
+
+let app = laravel::Application::configure()
+    .replace_env(laravel::config::Env::default())
+    .with_providers(|providers| {
+        providers.add(BillingLibrary);
+        providers.add(ReportsLibrary);
+    })
+    .create();
+assert!(app.config().section::<Billing>().enabled);
+assert!(app.config().section::<Reports>().enabled);
+```
+
 ## Commands
 
 - Register commands by type with `.command::<YourCommand>()`.
@@ -75,6 +120,8 @@ Use `.config_defaults(...)` for values constructed in Rust. When deriving `Secti
 ```rust
 use laravel::console::{Console, clap};
 use spatie_package_tools::Package;
+
+struct MyPackage;
 
 #[derive(clap::Parser)]
 #[command(name = "package:greet")]
@@ -87,7 +134,7 @@ impl Greet {
     }
 }
 
-let provider = Package::new("my-package").command::<Greet>();
+let provider = Package::<MyPackage>::new("my-package").command::<Greet>();
 # use laravel::testing::MakesConsoleRequests;
 # let app = laravel::Application::configure()
 #     .replace_env(laravel::config::Env::default())
@@ -118,8 +165,10 @@ Return `Package` from your package's provider function so applications can opt o
 # {
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 fn service_provider() -> Package {
-    Package::new("my-package")
+    Package::<MyPackage>::new("my-package")
 }
 
 let provider = service_provider().without_migrations();
@@ -162,11 +211,13 @@ Use the native routing builder inside `.routes(...)`. Make named handlers public
 use laravel::prelude::route;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 pub async fn status() -> &'static str {
     "ok"
 }
 
-let provider = Package::new("status")
+let provider = Package::<MyPackage>::new("status")
     .routes(|routing, _config| {
         routing.api(|route| { route.get("/package-status", status); });
     });
@@ -213,33 +264,3 @@ Run `cargo package --list` before publishing. Confirm that every embedded view, 
 - Boot hooks and install steps return `laravel::Result<()>`. Boot failures gain native error context without erasing the original error type or cause. Install steps propagate errors unchanged. Callers retain the framework's error reporting and downcasting.
 
 See [install commands](install-commands.md) for explicit setup workflows.
-
-## Packages that another provider adds
-
-Laravel keeps a provider that another provider adds once per type, and every `Package` is one type. When a library adds its package from its own provider's `providers` hook, convert it with `.into_provider::<T>()`, where `T` is a type the library owns. Two libraries that each add a package this way then both register. A package that the application adds directly with `with_providers` needs nothing.
-
-```rust
-use laravel::foundation::{Providers, ServiceProvider};
-use spatie_package_tools::Package;
-
-#[derive(Clone)]
-struct Options { enabled: bool }
-
-struct MyLibrary;
-
-impl ServiceProvider for MyLibrary {
-    fn providers(&self, providers: &mut Providers) {
-        providers.add(
-            Package::new("my-package")
-                .config_defaults(Options { enabled: true })
-                .into_provider::<Self>(),
-        );
-    }
-}
-
-let app = laravel::Application::configure()
-    .replace_env(laravel::config::Env::default())
-    .with_providers(|providers| { providers.add(MyLibrary); })
-    .create();
-assert!(app.config().section::<Options>().enabled);
-```

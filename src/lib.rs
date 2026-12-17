@@ -4,7 +4,7 @@ mod install;
 mod package;
 
 pub use install::InstallCommand;
-pub use package::{Package, PackageProvider};
+pub use package::Package;
 
 #[cfg(feature = "database")]
 #[doc(hidden)]

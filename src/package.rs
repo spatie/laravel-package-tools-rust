@@ -22,19 +22,24 @@ enum Registration {
 
 /// A package definition that is itself a native service provider.
 ///
+/// `P` is a type that the package's crate owns, such as its provider or configuration type.
+/// Laravel registers an added provider once per type, so the package's own type keeps it
+/// distinct from every other package, whichever provider adds it.
+///
 /// Hooks accumulate in declaration order within each lifecycle phase. Application
 /// configuration and registration still run after all package providers.
 #[must_use]
-pub struct Package {
+pub struct Package<P> {
     name: &'static str,
     configure: Vec<Configure>,
     register: Vec<Registration>,
     boot: Vec<Boot>,
     #[cfg(feature = "database")]
     skip_migrations: bool,
+    package: PhantomData<fn() -> P>,
 }
 
-impl Package {
+impl<P: 'static> Package<P> {
     /// Start a package definition. The name identifies the package in debug output and boot errors.
     pub fn new(name: &'static str) -> Self {
         Self {
@@ -44,6 +49,7 @@ impl Package {
             boot: Vec::new(),
             #[cfg(feature = "database")]
             skip_migrations: false,
+            package: PhantomData,
         }
     }
 
@@ -136,7 +142,7 @@ impl Package {
     }
 }
 
-impl ServiceProvider for Package {
+impl<P: 'static> ServiceProvider for Package<P> {
     fn config(&self, config: &mut Config, env: &Env) {
         for configure in &self.configure {
             configure(config, env);
@@ -167,55 +173,11 @@ impl ServiceProvider for Package {
     }
 }
 
-impl fmt::Debug for Package {
+impl<P> fmt::Debug for Package<P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Package")
             .field("name", &self.name)
+            .field("package", &std::any::type_name::<P>())
             .finish_non_exhaustive()
-    }
-}
-
-impl Package {
-    /// Register the package as a provider of its own type, named after `T`.
-    ///
-    /// Laravel Rust keeps a provider that another provider adds once per type, and every
-    /// `Package` is the same type. A library that adds its package from its own provider's
-    /// `providers` hook passes a type that it owns, so the package isn't skipped beside
-    /// another library's package.
-    pub fn into_provider<T: 'static>(self) -> PackageProvider<T> {
-        PackageProvider {
-            package: self,
-            owner: PhantomData,
-        }
-    }
-}
-
-/// A package registered under the type `T`, from [`Package::into_provider`].
-#[must_use]
-pub struct PackageProvider<T> {
-    package: Package,
-    owner: PhantomData<fn() -> T>,
-}
-
-impl<T: 'static> ServiceProvider for PackageProvider<T> {
-    fn config(&self, config: &mut Config, env: &Env) {
-        ServiceProvider::config(&self.package, config, env);
-    }
-
-    fn register(&self, app: &mut Registrar) {
-        ServiceProvider::register(&self.package, app);
-    }
-
-    async fn boot(&self, app: &Container) -> laravel::Result<()> {
-        ServiceProvider::boot(&self.package, app).await
-    }
-}
-
-impl<T> fmt::Debug for PackageProvider<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("PackageProvider")
-            .field("package", &self.package)
-            .field("owner", &std::any::type_name::<T>())
-            .finish()
     }
 }
