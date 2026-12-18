@@ -22,8 +22,11 @@ struct Hooks;
 struct Failing;
 struct Resources;
 struct Installing;
+#[cfg(feature = "database")]
 struct Database;
+#[cfg(feature = "database")]
 struct Skipped;
+#[cfg(feature = "database")]
 struct Other;
 
 #[derive(clap::Parser)]
@@ -435,40 +438,4 @@ async fn it_skips_only_the_selected_packages_migrations_in_either_builder_order(
         .await?;
     }
     Ok(())
-}
-
-#[derive(Clone)]
-struct Billing(&'static str);
-
-#[derive(Clone)]
-struct Reports(&'static str);
-
-struct BillingProvider;
-
-impl laravel::foundation::ServiceProvider for BillingProvider {
-    fn providers(&self, providers: &mut laravel::foundation::Providers) {
-        providers.add(Package::<Billing>::new("billing").config_defaults(Billing("billing")));
-    }
-}
-
-struct ReportsProvider;
-
-impl laravel::foundation::ServiceProvider for ReportsProvider {
-    fn providers(&self, providers: &mut laravel::foundation::Providers) {
-        providers.add(Package::<Reports>::new("reports").config_defaults(Reports("reports")));
-    }
-}
-
-#[tokio::test]
-async fn it_registers_packages_that_two_providers_add() {
-    let app = Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_providers(|providers| {
-            providers.add(BillingProvider);
-            providers.add(ReportsProvider);
-        })
-        .create();
-
-    assert_eq!(app.config().section::<Billing>().0, "billing");
-    assert_eq!(app.config().section::<Reports>().0, "reports");
 }

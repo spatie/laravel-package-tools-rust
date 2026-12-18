@@ -2,6 +2,13 @@
 
 All notable changes to `spatie-laravel-package-tools` will be documented in this file.
 
+## 0.1.10 - 2026-12-18
+
+- Fix packages silently missing when multiple libraries register them through Laravel Rust 0.4's nested providers.
+- Breaking change: construct packages with a crate-owned type, `Package::<MyPackage>::new("my-package")`, and update concrete return types to `Package<MyPackage>`. Reuse an existing configuration or provider type, or define a marker. Each package needs its own type; nested registrations of the same package still run once.
+- Test distinct nested packages and shared-package deduplication through a native application.
+- Thanks to Ngô Quốc Đạt (@datlechin) for reporting and fixing the provider identity collision in #17 and #18.
+
 ## 0.1.9 - 2026-12-16
 
 - Allow database macros 0.4, so applications on Laravel Rust 0.4 no longer compile two versions of them.

@@ -70,9 +70,12 @@ cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 cargo doc --locked --no-deps --all-features
 cargo package --locked
+cargo test --manifest-path tests/nested-providers/Cargo.toml
 ```
 
 Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
+
+The nested-provider fixture requires Laravel Rust 0.4 and checks that two libraries register distinct packages while a shared package runs once. It has its own manifest so the main suite and documentation examples can still run on Laravel Rust 0.3.
 
 README.md and all Markdown pages in docs/ participate in rustdoc tests. Setup lines prefixed with `# ` compile and execute but are hidden in rendered rustdoc. Assertions check the examples' results.
 

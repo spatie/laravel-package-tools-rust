@@ -71,44 +71,11 @@ Use `.config_defaults(...)` for values constructed in Rust. When deriving `Secti
 
 ## The package's own type
 
-A package carries a type that its crate owns, such as its configuration or provider type: `Package::<MyPackage>::new("my-package")`. Laravel registers a provider that another provider adds once per type, so the package's own type keeps it distinct from every other package. Two libraries that each add their package from their own provider's `providers` hook both register, and adding one library's package twice registers it once.
+A package carries a type that its crate owns, such as its configuration or provider type: `Package::<MyPackage>::new("my-package")`. Laravel deduplicates providers added through a `providers` hook by type. Different package types keep both packages registered; reusing the same type for the same package keeps shared dependencies registered once. Top-level providers are not deduplicated.
 
-```rust
-use laravel::foundation::{Providers, ServiceProvider};
-use spatie_package_tools::Package;
+When upgrading from 0.1.9, replace `Package::new(...)` with `Package::<MyPackage>::new(...)` and any `Package` return type with `Package<MyPackage>`. Reuse an existing crate-owned type or define a marker such as `pub struct MyPackage;`. Use the same type everywhere that package is constructed, and a different type for each package. Do not use shared types such as `()` or `String` as markers. The marker needs no trait implementations.
 
-#[derive(Clone)]
-struct Billing { enabled: bool }
-
-#[derive(Clone)]
-struct Reports { enabled: bool }
-
-struct BillingLibrary;
-
-impl ServiceProvider for BillingLibrary {
-    fn providers(&self, providers: &mut Providers) {
-        providers.add(Package::<Billing>::new("billing").config_defaults(Billing { enabled: true }));
-    }
-}
-
-struct ReportsLibrary;
-
-impl ServiceProvider for ReportsLibrary {
-    fn providers(&self, providers: &mut Providers) {
-        providers.add(Package::<Reports>::new("reports").config_defaults(Reports { enabled: true }));
-    }
-}
-
-let app = laravel::Application::configure()
-    .replace_env(laravel::config::Env::default())
-    .with_providers(|providers| {
-        providers.add(BillingLibrary);
-        providers.add(ReportsLibrary);
-    })
-    .create();
-assert!(app.config().section::<Billing>().enabled);
-assert!(app.config().section::<Reports>().enabled);
-```
+Nested providers require Laravel Rust 0.4. The [nested-provider regression test](https://github.com/spatie/laravel-package-tools-rust/tree/main/tests/nested-providers) shows two libraries adding distinct packages while sharing one dependency. Package Tools also supports Laravel Rust 0.3, where packages register at the top level.
 
 ## Commands
 
@@ -167,7 +134,7 @@ use spatie_package_tools::Package;
 
 struct MyPackage;
 
-fn service_provider() -> Package {
+fn service_provider() -> Package<MyPackage> {
     Package::<MyPackage>::new("my-package")
 }
 
