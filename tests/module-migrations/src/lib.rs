@@ -4,6 +4,8 @@ mod tests {
     use laravel::testing::MakesConsoleRequests;
     use spatie_package_tools::Package;
 
+    struct ModuleMigrations;
+
     spatie_package_tools::migrations!(pub fn migrations = "../migrations");
 
     #[tokio::test]
@@ -13,7 +15,7 @@ mod tests {
             .with_env("DB_CONNECTION", "sqlite")
             .with_env("DATABASE_URL", "sqlite::memory:")
             .with_providers(|providers| {
-                providers.add(Package::new("module-migrations").migrations(migrations()));
+                providers.add(Package::<ModuleMigrations>::new("module-migrations").migrations(migrations()));
             })
             .create();
         app.command("migrate --force").await.assert_successful();

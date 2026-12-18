@@ -1,6 +1,8 @@
 /target/
 /tests/module-migrations/target/
 /tests/module-migrations/Cargo.lock
+/tests/nested-providers/target/
+/tests/nested-providers/Cargo.lock
 __pycache__/
 *.pyc
 /.idea/

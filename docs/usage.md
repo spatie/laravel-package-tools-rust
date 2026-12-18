@@ -11,11 +11,13 @@ Return a provider from a function. Configuration is typed, and the application c
 use laravel::foundation::ServiceProvider;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 #[derive(Clone)]
 struct Options { enabled: bool }
 
 fn service_provider() -> impl ServiceProvider {
-    Package::new("my-package")
+    Package::<MyPackage>::new("my-package")
         .config_defaults(Options { enabled: true })
         .register(|app| {
             app.singleton(|app| async move {
@@ -43,13 +45,15 @@ For environment-backed settings, derive Laravel's `Section` and discover the pac
 use laravel::config::Section;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 #[derive(Clone, Debug, Section)]
 pub struct Options {
     #[env("PACKAGE_ENABLED", default = true)]
     pub enabled: bool,
 }
 
-let provider = Package::new("my-package")
+let provider = Package::<MyPackage>::new("my-package")
     .config(|config, env| {
         config.discover(env!("CARGO_CRATE_NAME"), env);
     });
@@ -65,6 +69,14 @@ Call `env!("CARGO_CRATE_NAME")` in the package that defines the sections, not in
 
 Use `.config_defaults(...)` for values constructed in Rust. When deriving `Section` does not fit a custom configuration type, `.config(...)` can construct it and call `config.set(...)` directly.
 
+## The package's own type
+
+A package carries a type that its crate owns, such as its configuration or provider type: `Package::<MyPackage>::new("my-package")`. Laravel deduplicates providers added through a `providers` hook by type. Different package types keep both packages registered; reusing the same type for the same package keeps shared dependencies registered once. Top-level providers are not deduplicated.
+
+When upgrading from 0.1.9, replace `Package::new(...)` with `Package::<MyPackage>::new(...)` and any `Package` return type with `Package<MyPackage>`. Reuse an existing crate-owned type or define a marker such as `pub struct MyPackage;`. Use the same type everywhere that package is constructed, and a different type for each package. Do not use shared types such as `()` or `String` as markers. The marker needs no trait implementations.
+
+Nested providers require Laravel Rust 0.4. The [nested-provider regression test](https://github.com/spatie/laravel-package-tools-rust/tree/main/tests/nested-providers) shows two libraries adding distinct packages while sharing one dependency. Package Tools also supports Laravel Rust 0.3, where packages register at the top level.
+
 ## Commands
 
 - Register commands by type with `.command::<YourCommand>()`.
@@ -75,6 +87,8 @@ Use `.config_defaults(...)` for values constructed in Rust. When deriving `Secti
 ```rust
 use laravel::console::{Console, clap};
 use spatie_package_tools::Package;
+
+struct MyPackage;
 
 #[derive(clap::Parser)]
 #[command(name = "package:greet")]
@@ -87,7 +101,7 @@ impl Greet {
     }
 }
 
-let provider = Package::new("my-package").command::<Greet>();
+let provider = Package::<MyPackage>::new("my-package").command::<Greet>();
 # use laravel::testing::MakesConsoleRequests;
 # let app = laravel::Application::configure()
 #     .replace_env(laravel::config::Env::default())
@@ -118,8 +132,10 @@ Return `Package` from your package's provider function so applications can opt o
 # {
 use spatie_package_tools::Package;
 
-fn service_provider() -> Package {
-    Package::new("my-package")
+struct MyPackage;
+
+fn service_provider() -> Package<MyPackage> {
+    Package::<MyPackage>::new("my-package")
 }
 
 let provider = service_provider().without_migrations();
@@ -162,11 +178,13 @@ Use the native routing builder inside `.routes(...)`. Make named handlers public
 use laravel::prelude::route;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 pub async fn status() -> &'static str {
     "ok"
 }
 
-let provider = Package::new("status")
+let provider = Package::<MyPackage>::new("status")
     .routes(|routing, _config| {
         routing.api(|route| { route.get("/package-status", status); });
     });

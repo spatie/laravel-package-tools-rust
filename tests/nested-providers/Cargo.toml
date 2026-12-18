@@ -1,0 +1,10 @@
+[package]
+name = "package-tools-nested-providers-test"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+laravel = { package = "laravel-rust", version = ">=0.4, <1", default-features = false }
+spatie-laravel-package-tools = { path = "../.." }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

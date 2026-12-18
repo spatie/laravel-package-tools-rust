@@ -87,3 +87,14 @@ jobs:
       - name: Test module-level migrations
         if: matrix.laravel == 'latest'
         run: cargo test --manifest-path tests/module-migrations/Cargo.toml
+      - name: Test nested package providers
+        if: matrix.laravel != '0.3.0'
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel }}
+        run: |
+          cargo generate-lockfile --manifest-path tests/nested-providers/Cargo.toml
+          if [ "$LARAVEL_VERSION" != latest ]; then
+            cargo update --manifest-path tests/nested-providers/Cargo.toml -p laravel-rust --precise "$LARAVEL_VERSION"
+          fi
+          cargo fmt --manifest-path tests/nested-providers/Cargo.toml -- --check
+          cargo test --manifest-path tests/nested-providers/Cargo.toml --locked

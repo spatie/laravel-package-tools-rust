@@ -8,11 +8,13 @@ The native registrar remains available for middleware, embedded assets, discover
 use laravel::foundation::ServiceProvider;
 use spatie_package_tools::Package;
 
+struct MyPackage;
+
 #[derive(Clone, Default)]
 struct PackageConfig { enabled: bool }
 
 fn service_provider() -> impl ServiceProvider {
-    Package::new("my-package")
+    Package::<MyPackage>::new("my-package")
         .config_defaults(PackageConfig::default())
 }
 
